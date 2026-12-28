@@ -1,0 +1,76 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: mongo
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - microservices-net
+    # Décommentez pour inspecter la base pendant le développement :
+    # ports:
+    #   - "27017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  auth-service:
+    build: ./auth-service
+    image: ${DOCKERHUB_USER}/auth-service:1.0
+    container_name: auth-service
+    restart: unless-stopped
+    environment:
+      PORT: 3001
+      MONGO_URI: mongodb://mongo:27017/microservices_db
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN}
+    expose:
+      - "3001"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - microservices-net
+
+  task-service:
+    build: ./task-service
+    image: ${DOCKERHUB_USER}/task-service:1.0
+    container_name: task-service
+    restart: unless-stopped
+    environment:
+      PORT: 3002
+      MONGO_URI: mongodb://mongo:27017/microservices_db
+    expose:
+      - "3002"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - microservices-net
+
+  api-gateway:
+    build: ./api-gateway
+    image: ${DOCKERHUB_USER}/api-gateway:1.0
+    container_name: api-gateway
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      JWT_SECRET: ${JWT_SECRET}
+      AUTH_SERVICE_URL: http://auth-service:3001
+      TASK_SERVICE_URL: http://task-service:3002
+    ports:
+      - "${GATEWAY_PORT:-3000}:3000"
+    depends_on:
+      - auth-service
+      - task-service
+    networks:
+      - microservices-net
+
+networks:
+  microservices-net:
+    driver: bridge
+
+volumes:
+  mongo-data:
