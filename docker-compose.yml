@@ -17,8 +17,8 @@ services:
       retries: 5
 
   auth-service:
-    build: ./auth-service
-    image: ${DOCKERHUB_USER}/auth-service:1.0
+   
+    image: ramsey101/auth-service:1.0
     container_name: auth-service
     restart: unless-stopped
     environment:
@@ -35,8 +35,8 @@ services:
       - microservices-net
 
   task-service:
-    build: ./task-service
-    image: ${DOCKERHUB_USER}/task-service:1.0
+    
+    image: ramsey101/task-service:1.0
     container_name: task-service
     restart: unless-stopped
     environment:
@@ -51,8 +51,8 @@ services:
       - microservices-net
 
   api-gateway:
-    build: ./api-gateway
-    image: ${DOCKERHUB_USER}/api-gateway:1.0
+   
+    image: ramsey101/api-gateway:1.0
     container_name: api-gateway
     restart: unless-stopped
     environment:

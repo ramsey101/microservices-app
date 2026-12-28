@@ -1,0 +1,111 @@
+# Microservices Task Manager
+
+Task-management application built with a microservices architecture:
+JWT authentication, API Gateway, Docker Compose and MongoDB.
+
+## Communication option
+
+**Option A: HTTP REST.** The API Gateway calls both services over HTTP/JSON
+using Docker service names (`http://auth-service:3001`, `http://task-service:3002`).
+
+## Architecture
+
+| Container | Role | Port |
+|---|---|---|
+| api-gateway | Public entry point, JWT verification, routing | 3000 (published) |
+| auth-service | Register, login, JWT signing, profile | 3001 (internal only) |
+| task-service | Task CRUD, ownership checks | 3002 (internal only) |
+| mongo | MongoDB, `users` and `tasks` collections, Docker volume | 27017 (internal only) |
+
+The gateway verifies the JWT and passes the user ID to the services in an
+`x-user-id` header that it builds itself. A `userId` sent by the client is never trusted.
+
+## Docker Hub images
+
+- https://hub.docker.com/r/ramsey101/api-gateway
+- https://hub.docker.com/r/ramsey101/auth-service
+- https://hub.docker.com/r/ramsey101/task-service
+
+## Run the application
+
+Requirements: Docker and Docker Compose.
+
+```bash
+git clone https://github.com/ramsey101/microservices-app.git
+cd microservices-app
+cp .env.example .env
+# Edit .env and set JWT_SECRET to a long random value
+docker compose up -d
+docker compose ps
+```
+
+The API is available at http://localhost:3000. No local build is required:
+the images are pulled from Docker Hub.
+
+Stop: `docker compose down` (data is kept in the `mongo-data` volume).
+
+## Public API endpoints
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| POST | /auth/register | No | Create an account |
+| POST | /auth/login | No | Get a JWT |
+| GET | /auth/me | Bearer | Current user profile |
+| POST | /tasks | Bearer | Create a task |
+| GET | /tasks | Bearer | List my tasks |
+| GET | /tasks/:id | Bearer | Get one of my tasks |
+| PUT | /tasks/:id | Bearer | Update one of my tasks |
+| DELETE | /tasks/:id | Bearer | Delete one of my tasks |
+
+### Example requests
+
+```bash
+curl -X POST http://localhost:3000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Awa","email":"awa@test.com","password":"secret123"}'
+
+curl -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"awa@test.com","password":"secret123"}'
+
+curl http://localhost:3000/tasks \
+  -H "Authorization: Bearer <TOKEN>"
+
+curl -X POST http://localhost:3000/tasks \
+  -H "Authorization: Bearer <TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Learn Docker","description":"Compose chapter"}'
+```
+
+### Error responses
+
+| Code | Case |
+|---|---|
+| 400 | Invalid input or malformed JSON |
+| 401 | Missing, invalid or expired token; wrong credentials |
+| 404 | Task not found or owned by another user |
+| 409 | Email already registered |
+| 503 | A service is unavailable |
+
+## Evidence
+
+### All containers running
+![docker compose ps](screenshots/docker-compose-ps.png)
+
+### Registration and login
+![register](screenshots/register.png)
+![login](screenshots/login.png)
+
+### Protected requests
+![me](screenshots/me.png)
+![create task](screenshots/create-task.png)
+![missing token 401](screenshots/no-token-401.png)
+![invalid token 401](screenshots/invalid-token-401.png)
+
+### Task ownership checks
+![client x-user-id ignored](screenshots/x-user-id-ignored.png)
+![other user GET 404](screenshots/other-user-get-404.png)
+![other user PUT 404](screenshots/other-user-put-404.png)
+
+### Service unavailable
+![503](screenshots/service-down-503.png)
